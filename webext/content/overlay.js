@@ -17,16 +17,19 @@
   let pressedE = false;    // 本轮按住 ⌘ 期间是否按过 E（避免"只按⌘松开"误切历史残留）
   let listMode = null;     // null = 未初始化
 
-  // 读取模式开关 + 队列长度；开启才接线
-  let mruSize = 8;
-  function initMode() {
-    browser.storage.local.get("rtOptions").then((r) => {
+  // 读取模式开关 + 队列长度（每次按键前实时重读，避免缓存导致改了设置不生效）
+  async function currentMode() {
+    try {
+      const r = await browser.storage.local.get("rtOptions");
       const o = r.rtOptions || {};
-      listMode = !!o.listMode;
-      if (Number.isInteger(o.mruSize)) mruSize = Math.min(10, Math.max(2, o.mruSize));
-    }).catch(() => { listMode = false; });
+      return {
+        listMode: !!o.listMode,
+        mruSize: Number.isInteger(o.mruSize) ? Math.min(10, Math.max(2, o.mruSize)) : 8
+      };
+    } catch (_) {
+      return { listMode: false, mruSize: 8 };
+    }
   }
-  initMode();
 
   // ---------- 渲染（纵向列表） ----------
   function ensureOverlay() {
@@ -122,6 +125,8 @@
   }
 
   async function loadItems() {
+    // 用实时队列长度获取最近标签
+    const { mruSize } = await currentMode();
     try {
       const resp = await browser.runtime.sendMessage({ type: "get-recents", limit: mruSize });
       items = (resp && resp.recents) || [];
@@ -139,7 +144,18 @@
   function isModKey(e) { return e.key === "Meta" || e.key === "Control"; }
   function isEKey(e) { return e.key.toLowerCase() === "e" && !e.altKey; }
 
-  function onKeyDown(e) {
+  // 进入候选区：实时读模式决定是否接管（列表模式开启才 work）
+  let pending = false;
+  async function ensureModeReady() {
+    if (pending) return;
+    pending = true;
+    try { listMode = (await currentMode()).listMode; }
+    finally { pending = false; }
+  }
+
+  async function onKeyDown(e) {
+    // 先实时刷新模式开关状态（改设置后无需刷新网页；首次按键等它返回）
+    await ensureModeReady();
     if (listMode !== true) return;
     // 修饰键本身
     if (isModKey(e)) {
@@ -199,8 +215,8 @@
   // background 探测：确认 overlay 已注入（B 模式下 background 不再兜底切换）
   browser.runtime.onMessage.addListener((msg) => {
     if (msg && msg.type === "rt-probe") {
-      // 若尚未读完 storage，按开启处理（宁可走 overlay 逻辑避免双切）
-      return Promise.resolve({ injected: listMode !== false });
+      // 实时读模式：列表模式开启 → overlay 接管；否则 → background 兜底切换
+      return currentMode().then((m) => ({ injected: m.listMode }));
     }
     return undefined;
   });

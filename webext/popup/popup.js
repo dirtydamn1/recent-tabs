@@ -27,10 +27,10 @@
   const mruSizeVal = document.getElementById("mruSizeVal");
 
   const resp = await browser.runtime.sendMessage({ type: "get-options" }).catch(() => null);
-  const opts = (resp && resp.options) || {};
-  // 兼容旧返回（get-options 直接返回对象）
-  const listMode = (resp && typeof resp.listMode === "boolean") ? resp.listMode : (opts.listMode || false);
-  const mruSizeValNum = (opts.mruSize || 8);
+  // background get-options 直接返回 {listMode, mruSize}
+  const opts = resp || {};
+  const listMode = !!opts.listMode;
+  const mruSizeValNum = (Number.isInteger(opts.mruSize) ? opts.mruSize : 8);
 
   listModeInput.checked = listMode;
   mruSize.value = mruSizeValNum;

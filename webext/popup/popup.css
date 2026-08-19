@@ -16,6 +16,7 @@ body {
   background: #fafafa;
 }
 .hint { font-weight: 400; color: #86868b; font-size: 11px; }
+.hidden { display: none !important; }
 
 .set-row {
   display: flex;
