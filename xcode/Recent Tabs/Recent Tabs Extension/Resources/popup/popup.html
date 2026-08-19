@@ -11,6 +11,27 @@
   </div>
   <ul id="list" class="list"></ul>
   <div id="empty" class="empty hidden">暂无历史 — 先在标签间切换几次</div>
+
+  <div id="settings" class="settings hidden">
+    <div class="set-row">
+      <span class="set-label">模式</span>
+      <label class="switch">
+        <input type="checkbox" id="listMode">
+        <span class="slider"></span>
+      </label>
+      <span class="set-desc">显示最近标签列表<br><small>开启后按住 ⌘E 弹出列表，松开切换</small></span>
+    </div>
+    <div class="set-row">
+      <span class="set-label">快捷键</span>
+      <code class="kbd">⌘E</code>
+      <span class="set-desc">可在 Safari → 设置 → 扩展 中修改</span>
+    </div>
+  </div>
+
+  <div class="footer">
+    <button id="btnSettings" class="foot-btn">⚙️ 设置</button>
+    <span class="foot-version" id="ver"></span>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>
