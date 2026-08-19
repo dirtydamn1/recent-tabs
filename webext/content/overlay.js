@@ -1,28 +1,30 @@
-// Recent Tabs overlay —— 列表模式（B）：按住 ⌘E 弹出页面中纵向最近标签列表，松开切换
-// 仅当设置「显示最近标签列表」开启时本脚本接管按键；默认模式（A）下完全静默。
-// 纯 content script：keydown 开始计时 → 超过阈值弹列表 → ←/↑↓ 选 → keyup 确认切。
+// Recent Tabs overlay —— 列表模式（B）：Alt+Tab 式交互
+// 按住 ⌘ 连按 E：第一次按 E = 弹出纵向最近列表并高亮前一个；再按 E = 高亮推进；
+// 松开 E = 不切换；松开 ⌘ = 切到当前高亮项；Esc = 取消。
+// 仅当设置「显示最近标签列表」开启时接管按键；默认模式（A）下完全静默。
 
 (() => {
   if (window.__rtOverlayLoaded) return;
   window.__rtOverlayLoaded = true;
 
-  const HOLD_MS = 260;
   const MAX_SHOW = 15;
-  let t0 = 0;
-  let holdTimer = null;
   let overlayEl = null;
   let items = [];
   let index = 0;
-  let active = false;
-  let listMode = false;
+  let active = false;      // 列表是否显示
+  let cmdHeld = false;     // ⌘/Ctrl 是否按住
+  let eInFlight = false;   // E 当前是否按下中（防 OS 重复触发）
+  let pressedE = false;    // 本轮按住 ⌘ 期间是否按过 E（避免"只按⌘松开"误切历史残留）
+  let listMode = null;     // null = 未初始化
 
-  const isCmdE = (e) => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "e" && !e.altKey;
-
-  // 读取模式开关；若未启用则完全退出接线
-  browser.storage.local.get("rtOptions").then((r) => {
-    const o = r.rtOptions || {};
-    listMode = !!o.listMode;
-  }).catch(() => {});
+  // 读取模式开关；开启才接线
+  function initMode() {
+    browser.storage.local.get("rtOptions").then((r) => {
+      const o = r.rtOptions || {};
+      listMode = !!o.listMode;
+    }).catch(() => { listMode = false; });
+  }
+  initMode();
 
   // ---------- 渲染（纵向列表） ----------
   function ensureOverlay() {
@@ -75,8 +77,9 @@
 
   function show() {
     const o = ensureOverlay();
-    o.style.display = "flex";
+    if (!o || !o.querySelector("#__rt_list")) return;
     const box = o.querySelector("#__rt_list");
+    o.style.display = "flex";
     box.innerHTML = "";
     items.forEach((t, i) => box.appendChild(rowFor(t, i)));
     setIndex(index);
@@ -90,8 +93,10 @@
   }
 
   function setIndex(i) {
-    index = (i + items.length) % items.length;
+    if (!overlayEl) return;
     const box = overlayEl.querySelector("#__rt_list");
+    if (!box || !box.children.length) return;
+    index = (i + items.length) % items.length;
     Array.from(box.children).forEach((r, k) => {
       if (k === index) {
         r.style.background = "#dcebff";
@@ -107,7 +112,7 @@
 
   function move(dir) { if (active) setIndex(index + dir); }
 
-  function done(i, clicked) {
+  function done(i) {
     if (!items[i]) return;
     const tid = items[i].id;
     hide();
@@ -124,13 +129,32 @@
     show();
   }
 
-  // ---------- 键盘 ----------
+  // ---------- Alt+Tab 状态机 ----------
+  // 按住 ⌘：Meta keydown 打标记（不弹列表）
+  // 按住 ⌘ 时按 E：第一次弹列表高亮第 0 项，之后每次再按 E 推进一格
+  // 松开 E：只复位 E 标记
+  // 松开 ⌘：切到当前高亮项（确认）
+  function isModKey(e) { return e.key === "Meta" || e.key === "Control"; }
+  function isEKey(e) { return e.key.toLowerCase() === "e" && !e.altKey; }
+
   function onKeyDown(e) {
-    if (!listMode) return;
-    if (isCmdE(e)) {
-      if (t0) return;
-      t0 = Date.now();
-      holdTimer = setTimeout(() => { loadItems(); }, HOLD_MS);
+    if (listMode !== true) return;
+    // 修饰键本身
+    if (isModKey(e)) {
+      cmdHeld = true;
+      return;
+    }
+    // ⌘ 按住 + E
+    if (cmdHeld && isEKey(e) && !eInFlight) {
+      eInFlight = true;
+      pressedE = true;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!active) {
+        loadItems();            // 第一次：弹列表，高亮第 0 项（最近标签）
+      } else {
+        move(1);                // 之后：推进
+      }
       return;
     }
     if (!active) return;
@@ -140,16 +164,26 @@
   }
 
   function onKeyUp(e) {
-    if (!listMode || !isCmdE(e)) return;
-    const held = Date.now() - t0;
-    t0 = 0;
-    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-    if (active && items.length) {
-      // 已弹列表：松开 = 确认当前项
-      done(index);
-      e.preventDefault(); e.stopPropagation();
+    if (listMode !== true) return;
+    if (isEKey(e) && cmdHeld) {
+      eInFlight = false;        // 松开 E：不切换，只是复位（允许再按 E 推进）
+      e.preventDefault();
+      e.stopPropagation();
+      return;
     }
-    // 未弹列表（快按）：由 background commands 处理 A 模式切换，这里不动作
+    if (isModKey(e)) {
+      const wasCmd = cmdHeld;
+      cmdHeld = false;
+      eInFlight = false;
+      // 松开 ⌘ = 确认切换：本轮确按过 E 才动作（默认切第0项=最近）。
+      // 从未按过 E（单纯按了一下 ⌘）则只复位，不误切历史。
+      if (wasCmd && pressedE && items.length) {
+        done(index);
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      pressedE = false;
+    }
   }
 
   document.addEventListener("keydown", onKeyDown, true);
@@ -157,13 +191,14 @@
 
   // 点遮罩关闭
   document.addEventListener("mousedown", (e) => {
-    if (active && e.target === overlayEl) { hide(); }
+    if (active && e.target === overlayEl) hide();
   }, true);
 
   // background 探测：确认 overlay 已注入（B 模式下 background 不再兜底切换）
   browser.runtime.onMessage.addListener((msg) => {
     if (msg && msg.type === "rt-probe") {
-      return Promise.resolve({ injected: !!listMode });
+      // 若尚未读完 storage，按开启处理（宁可走 overlay 逻辑避免双切）
+      return Promise.resolve({ injected: listMode !== false });
     }
     return undefined;
   });
