@@ -2,19 +2,19 @@
 // 按住 ⌘ 连按 E：第一次按 E = 弹出纵向最近列表并高亮前一个；再按 E = 高亮推进；
 // 松开 E = 不切换；松开 ⌘ = 切到当前高亮项；Esc = 取消。
 // 仅当设置「显示最近标签列表」开启时接管按键；默认模式（A）下完全静默。
+// 空队列（从未切过标签）时弹「暂无最近标签」空态，不弹空白列表。
 
 (() => {
   if (window.__rtOverlayLoaded) return;
   window.__rtOverlayLoaded = true;
 
-  const MAX_SHOW_FALLBACK = 15;
   let overlayEl = null;
   let items = [];
   let index = 0;
-  let active = false;      // 列表是否显示
+  let emptyMode = false;   // 列表模式但队列为空：弹空态而非真列表
+  let active = false;      // 浮层是否显示（含空态）
   let cmdHeld = false;     // ⌘/Ctrl 是否按住
-  let eInFlight = false;   // E 当前是否按下中（防 OS 重复触发）
-  let pressedE = false;    // 本轮按住 ⌘ 期间是否按过 E（避免"只按⌘松开"误切历史残留）
+  let pressedE = false;    // 本轮按住 ⌘ 期间是否按过 E
   let listMode = null;     // null = 未初始化
 
   // 读取模式开关 + 队列长度（每次按键前实时重读，避免缓存导致改了设置不生效）
@@ -91,10 +91,28 @@
     active = true;
   }
 
+  function showEmpty() {
+    const o = ensureOverlay();
+    if (!o || !o.querySelector("#__rt_list")) return;
+    const box = o.querySelector("#__rt_list");
+    emptyMode = true;
+    o.style.display = "flex";
+    box.innerHTML = "";
+    const tip = document.createElement("div");
+    tip.textContent = "暂无最近标签 — 请先在多个标签页间切换后重试";
+    tip.style.cssText = [
+      "padding:24px 22px;font-size:13px;color:#6e6e73;",
+      "text-align:center;white-space:nowrap;"
+    ].join("");
+    box.appendChild(tip);
+    active = true;
+  }
+
   function hide() {
     if (!overlayEl) return;
     overlayEl.style.display = "none";
     active = false;
+    emptyMode = false;
   }
 
   function setIndex(i) {
@@ -131,7 +149,8 @@
       const resp = await browser.runtime.sendMessage({ type: "get-recents", limit: mruSize });
       items = (resp && resp.recents) || [];
     } catch (_) { items = []; }
-    if (!items.length) { hide(); return; }
+    if (!items.length) { showEmpty(); return; }
+    emptyMode = false;
     index = 0;
     show();
   }
@@ -157,25 +176,25 @@
     // 先实时刷新模式开关状态（改设置后无需刷新网页；首次按键等它返回）
     await ensureModeReady();
     if (listMode !== true) return;
-    // 修饰键本身
+    // 修饰键本身（按住 ⌘/Ctrl）
     if (isModKey(e)) {
       cmdHeld = true;
       return;
     }
-    // ⌘ 按住 + E
-    if (cmdHeld && isEKey(e) && !eInFlight) {
-      eInFlight = true;
+    // ⌘ 按住 + E：用 e.repeat 排除系统长按自动重复；每次独立按 E 都是"新一轮按下"
+    if (cmdHeld && isEKey(e) && !e.repeat) {
       pressedE = true;
       e.preventDefault();
       e.stopPropagation();
-      if (!active) {
-        loadItems();            // 第一次：弹列表，高亮第 0 项（最近标签）
+      if (!active || emptyMode) {
+        if (emptyMode) hide();
+        loadItems();          // 第一次（或空态后再按）：弹列表高亮第 0 项
       } else {
-        move(1);                // 之后：推进
+        move(1);              // 之后每次独立按 E：推进高亮
       }
       return;
     }
-    if (!active) return;
+    if (!active || emptyMode) return;
     if (e.key === "ArrowDown" || e.key === "ArrowRight") { move(1); e.preventDefault(); e.stopPropagation(); }
     else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { move(-1); e.preventDefault(); e.stopPropagation(); }
     else if (e.key === "Escape") { hide(); e.preventDefault(); e.stopPropagation(); }
@@ -183,8 +202,8 @@
 
   function onKeyUp(e) {
     if (listMode !== true) return;
+    // 松开 E：什么都不做（不切、不复位 eInFlight——已删除，靠 repeat 判断）
     if (isEKey(e) && cmdHeld) {
-      eInFlight = false;        // 松开 E：不切换，只是复位（允许再按 E 推进）
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -192,15 +211,14 @@
     if (isModKey(e)) {
       const wasCmd = cmdHeld;
       cmdHeld = false;
-      eInFlight = false;
-      // 松开 ⌘ = 确认切换：本轮确按过 E 才动作（默认切第0项=最近）。
-      // 从未按过 E（单纯按了一下 ⌘）则只复位，不误切历史。
-      if (wasCmd && pressedE && items.length) {
+      // 松开 ⌘ = 确认切换：本轮确按过 E 且列表非空态才动作（默认切第0项=最近）。
+      if (wasCmd && pressedE && active && !emptyMode && items.length) {
         done(index);
         e.preventDefault();
         e.stopPropagation();
       }
       pressedE = false;
+      if (emptyMode) hide();  // 空态松开 ⌘ 直接收掉提示
     }
   }
 
