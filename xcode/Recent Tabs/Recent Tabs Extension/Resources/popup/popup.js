@@ -14,20 +14,15 @@
     browser.runtime.sendMessage({ type: "set-options", listMode: listModeInput.checked });
   });
 
-  // 一键打开 Safari 扩展设置（改快捷键）
+  // 一键打开 Safari 扩展设置（改快捷键）——经 native messaging 走到扩展 handler 真正打开
   const btnOpenPrefs = document.getElementById("btnOpenPrefs");
   btnOpenPrefs.addEventListener("click", async () => {
     try {
-      // Safari 26 支持 browser.commands.openShortcutSettings() 时一步直达
-      if (typeof browser.commands.openShortcutSettings === "function") {
-        await browser.commands.openShortcutSettings();
-      } else {
-        // 回退：尝试新标签打开 Safari 设置引导（无统一 scheme，提示手动）
-        btnOpenPrefs.textContent = "请在 Safari → 设置 → 扩展 修改";
-        btnOpenPrefs.disabled = true;
-      }
-    } catch (_) {
-      btnOpenPrefs.textContent = "请在 Safari → 设置 → 扩展 修改";
+      await browser.runtime.sendNativeMessage({ type: "openPrefs" });
+      btnOpenPrefs.textContent = "已打开 Safari 设置↑";
+      setTimeout(() => { btnOpenPrefs.textContent = "打开 Safari 设置…"; }, 2500);
+    } catch (e) {
+      btnOpenPrefs.textContent = "打开失败：" + (e && e.message ? e.message : "请手动前往");
       btnOpenPrefs.disabled = true;
     }
   });

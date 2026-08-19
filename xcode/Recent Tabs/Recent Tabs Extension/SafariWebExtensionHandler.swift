@@ -27,13 +27,39 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             message = request?.userInfo?["message"]
         }
 
-        os_log(.default, "Received message from browser.runtime.sendNativeMessage: %@ (profile: %@)", String(describing: message), profile?.uuidString ?? "none")
+        os_log(.default, "RecentTabs: received native message: %@ (profile: %@)",
+               String(describing: message), profile?.uuidString ?? "none")
+
+        // 消息模型字典
+        var dict: [String: Any] = [:]
+        if let msg = message as? [String: Any] { dict = msg }
+        else if let msg = message as? String, let data = msg.data(using: .utf8),
+                let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            dict = obj
+        }
 
         let response = NSExtensionItem()
-        if #available(iOS 15.0, macOS 11.0, *) {
-            response.userInfo = [ SFExtensionMessageKey: [ "echo": message ] ]
+
+        if let type = dict["type"] as? String, type == "openPrefs" {
+            // 打开 Safari → 设置 → 扩展，并选中 Recent Tabs
+            SFSafariApplication.showPreferencesForExtension(
+                withIdentifier: "com.recenttabs.Extension"
+            ) { error in
+                os_log(.default, "RecentTabs: showPreferencesForExtension error: %@",
+                       error?.localizedDescription ?? "none")
+            }
+            if #available(iOS 15.0, macOS 11.0, *) {
+                response.userInfo = [ SFExtensionMessageKey: [ "ok": true, "opened": true ] ]
+            } else {
+                response.userInfo = [ "message": [ "ok": true ] ]
+            }
         } else {
-            response.userInfo = [ "message": [ "echo": message ] ]
+            // 未知消息：回显（默认行为）
+            if #available(iOS 15.0, macOS 11.0, *) {
+                response.userInfo = [ SFExtensionMessageKey: [ "echo": message ] ]
+            } else {
+                response.userInfo = [ "message": [ "echo": message ] ]
+            }
         }
 
         context.completeRequest(returningItems: [ response ], completionHandler: nil)
