@@ -30,6 +30,21 @@ body {
   background: #f4f4f7; border: 1px solid #d1d1d8; border-radius: 6px;
   padding: 3px 8px; font-size: 13px; color: #333; font-family: -apple-system, "PingFang SC", sans-serif;
 }
+
+/* 数量滑块行 */
+.slider-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: #007aff;
+}
+.slider-val {
+  width: 24px;
+  text-align: center;
+  font-weight: 600;
+  color: #1d1d1f;
+  font-size: 13px;
+  flex-shrink: 0;
+}
 .link-btn {
   border: none; background: none; color: #007aff; font-size: 12px; cursor: pointer; padding: 3px 6px;
   border-radius: 5px;

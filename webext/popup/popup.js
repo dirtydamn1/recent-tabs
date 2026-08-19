@@ -1,18 +1,10 @@
-// popup：纯设置面板（模式开关 + 快捷键 + 一键打开 Safari 扩展设置）
+// popup：纯设置面板（快捷键 / 模式开关 / 最近标签数量滑块）
 (async function init() {
   const verEl = document.getElementById("ver");
   try {
     const m = browser.runtime.getManifest();
     verEl.textContent = "v" + m.version;
   } catch (_) {}
-
-  // 模式开关
-  const listModeInput = document.getElementById("listMode");
-  const resp = await browser.runtime.sendMessage({ type: "get-options" }).catch(() => null);
-  if (resp && resp.listMode != null) listModeInput.checked = resp.listMode;
-  listModeInput.addEventListener("change", () => {
-    browser.runtime.sendMessage({ type: "set-options", listMode: listModeInput.checked });
-  });
 
   // 快捷键：动态读取扩展真实生效的按键（不写死）。Safari 支持 commands.getAll() 只读。
   const kbd = document.getElementById("kbdShortcut");
@@ -27,6 +19,38 @@
   } catch (_) {
     kbd.textContent = "—";
   }
+
+  // 选项读取（一次性拿到 listMode + mruSize）
+  const listModeInput = document.getElementById("listMode");
+  const mruSizeRow = document.getElementById("mruSizeRow");
+  const mruSize = document.getElementById("mruSize");
+  const mruSizeVal = document.getElementById("mruSizeVal");
+
+  const resp = await browser.runtime.sendMessage({ type: "get-options" }).catch(() => null);
+  const opts = (resp && resp.options) || {};
+  // 兼容旧返回（get-options 直接返回对象）
+  const listMode = (resp && typeof resp.listMode === "boolean") ? resp.listMode : (opts.listMode || false);
+  const mruSizeValNum = (opts.mruSize || 8);
+
+  listModeInput.checked = listMode;
+  mruSize.value = mruSizeValNum;
+  mruSizeVal.textContent = mruSizeValNum;
+  // 滑块只在列表模式开启时显示
+  mruSizeRow.classList.toggle("hidden", !listMode);
+
+  // 模式开关：切换 + 联动滑块显隐
+  listModeInput.addEventListener("change", () => {
+    const on = listModeInput.checked;
+    mruSizeRow.classList.toggle("hidden", !on);
+    browser.runtime.sendMessage({ type: "set-options", listMode: on });
+  });
+
+  // 滑块：实时改队列长度
+  mruSize.addEventListener("input", () => {
+    const v = parseInt(mruSize.value, 10) || 8;
+    mruSizeVal.textContent = v;
+    browser.runtime.sendMessage({ type: "set-options", mruSize: v });
+  });
 
   // 一键打开 Safari 扩展设置——经 native messaging 走到扩展 handler 真正打开
   const btnOpenPrefs = document.getElementById("btnOpenPrefs");

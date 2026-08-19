@@ -11,18 +11,25 @@
   </div>
 
   <div class="set-row">
+    <span class="set-label">快捷键</span>
+    <code class="kbd" id="kbdShortcut">…</code>
+    <button id="btnOpenPrefs" class="link-btn">打开 Safari 设置…</button>
+  </div>
+
+  <div class="set-row">
     <span class="set-label">模式</span>
     <label class="switch">
       <input type="checkbox" id="listMode">
       <span class="slider"></span>
     </label>
-    <span class="set-desc">显示最近标签列表<br><small>开启后，按住快捷键弹出列表，松开切换</small></span>
+    <span class="set-desc" id="listModeDesc">显示最近标签列表<br><small>开启后，按住快捷键弹出列表，松开切换</small></span>
   </div>
 
-  <div class="set-row">
-    <span class="set-label">快捷键</span>
-    <code class="kbd" id="kbdShortcut">…</code>
-    <button id="btnOpenPrefs" class="link-btn">打开 Safari 设置…</button>
+  <div class="set-row slider-row hidden" id="mruSizeRow">
+    <span class="set-label">数量</span>
+    <input type="range" id="mruSize" min="2" max="10" step="1" value="8">
+    <span class="slider-val" id="mruSizeVal">8</span>
+    <span class="set-desc">最近标签队列长度</span>
   </div>
 
   <div class="tips">

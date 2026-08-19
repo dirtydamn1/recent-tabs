@@ -7,13 +7,18 @@
 
 const STORAGE_KEY = "rtOrder";
 const OPTIONS_KEY = "rtOptions";
-const MAX_RECENT = 30;
 
 // ---------- 选项 ----------
+const DEFAULT_MRU_SIZE = 8;
+
 async function loadOptions() {
   const r = await browser.storage.local.get(OPTIONS_KEY);
   const o = r[OPTIONS_KEY] || {};
-  return { listMode: !!o.listMode };
+  const mruSize = Number.isInteger(o.mruSize) ? o.mruSize : DEFAULT_MRU_SIZE;
+  return {
+    listMode: !!o.listMode,
+    mruSize: Math.min(10, Math.max(2, mruSize))   // 硬夹到 [2,10]
+  };
 }
 
 // ---------- MRU 持久化 ----------
@@ -25,13 +30,14 @@ async function saveRecentTabs(order) {
   await browser.storage.local.set({ [STORAGE_KEY]: order });
 }
 
-// 记录一次激活（tabId 置顶 + 去重）
+// 记录一次激活（tabId 置顶 + 去重），上限 = 用户设置的 mruSize（默认 8，范围 2-10）
 async function recordRecent(tabId) {
   const order = await loadRecentTabs();
   const idx = order.indexOf(tabId);
   if (idx !== -1) order.splice(idx, 1);
   order.unshift(tabId);
-  if (order.length > MAX_RECENT) order.length = MAX_RECENT;
+  const { mruSize } = await loadOptions();
+  if (order.length > mruSize) order.length = mruSize;
   await saveRecentTabs(order);
 }
 
@@ -165,8 +171,15 @@ browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return loadOptions();
     }
     if (msg && msg.type === "set-options") {
-      await browser.storage.local.set({ [OPTIONS_KEY]: { listMode: !!msg.listMode } });
-      return { ok: true };
+      // 增量合并：只更新传入的字段，保留其它已存选项
+      const pre = (await browser.storage.local.get(OPTIONS_KEY))[OPTIONS_KEY] || {};
+      const patch = {};
+      if (typeof msg.listMode === "boolean") patch.listMode = msg.listMode;
+      const sz = Number(msg.mruSize);
+      if (Number.isInteger(sz)) patch.mruSize = Math.min(10, Math.max(2, sz));
+      const next = Object.assign({}, pre, patch);
+      await browser.storage.local.set({ [OPTIONS_KEY]: next });
+      return { ok: true, options: await loadOptions() };
     }
     return { ok: false, error: "unknown" };
   })().then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) }));

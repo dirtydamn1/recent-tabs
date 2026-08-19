@@ -7,7 +7,7 @@
   if (window.__rtOverlayLoaded) return;
   window.__rtOverlayLoaded = true;
 
-  const MAX_SHOW = 15;
+  const MAX_SHOW_FALLBACK = 15;
   let overlayEl = null;
   let items = [];
   let index = 0;
@@ -17,11 +17,13 @@
   let pressedE = false;    // 本轮按住 ⌘ 期间是否按过 E（避免"只按⌘松开"误切历史残留）
   let listMode = null;     // null = 未初始化
 
-  // 读取模式开关；开启才接线
+  // 读取模式开关 + 队列长度；开启才接线
+  let mruSize = 8;
   function initMode() {
     browser.storage.local.get("rtOptions").then((r) => {
       const o = r.rtOptions || {};
       listMode = !!o.listMode;
+      if (Number.isInteger(o.mruSize)) mruSize = Math.min(10, Math.max(2, o.mruSize));
     }).catch(() => { listMode = false; });
   }
   initMode();
@@ -121,7 +123,7 @@
 
   async function loadItems() {
     try {
-      const resp = await browser.runtime.sendMessage({ type: "get-recents", limit: MAX_SHOW });
+      const resp = await browser.runtime.sendMessage({ type: "get-recents", limit: mruSize });
       items = (resp && resp.recents) || [];
     } catch (_) { items = []; }
     if (!items.length) { hide(); return; }
