@@ -16,42 +16,33 @@ body {
   background: #fafafa;
 }
 .hint { font-weight: 400; color: #86868b; font-size: 11px; }
-.list { list-style: none; max-height: 320px; overflow-y: auto; }
-.item {
+
+.set-row {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px 14px;
-  cursor: pointer;
+  gap: 10px;
+  padding: 12px 14px;
   border-bottom: 1px solid #f2f2f6;
 }
-.item:hover { background: #f0f0f5; }
-.item.current { background: #e8f0fe; }
-.favicon { width: 16px; height: 16px; flex-shrink: 0; border-radius: 3px; }
-.favicon.dot { background: #c7c7d1; }
-.text { overflow: hidden; }
-.title {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 240px;
-}
-.url { color: #86868b; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
-.empty {
-  padding: 26px 16px;
-  text-align: center;
-  color: #86868b;
-}
-.hidden { display: none; }
-
-/* ---- 设置 ---- */
-.settings { border-top: 1px solid #e8e8ed; padding: 10px 14px; background: #fafafa; }
-.set-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
 .set-label { width: 46px; flex-shrink: 0; color: #515154; font-weight: 600; }
 .set-desc { color: #86868b; font-size: 11px; line-height: 1.4; }
 .kbd {
-  background: #fff; border: 1px solid #d1d1d8; border-radius: 5px;
-  padding: 2px 7px; font-size: 12px; color: #333;
+  background: #f4f4f7; border: 1px solid #d1d1d8; border-radius: 6px;
+  padding: 3px 8px; font-size: 13px; color: #333; font-family: -apple-system, "PingFang SC", sans-serif;
+}
+.link-btn {
+  border: none; background: none; color: #007aff; font-size: 12px; cursor: pointer; padding: 3px 6px;
+  border-radius: 5px;
+}
+.link-btn:hover { background: #e8f0fe; }
+.link-btn:disabled { color: #86868b; cursor: default; background: none; }
+
+.tips {
+  padding: 10px 14px;
+  color: #86868b;
+  font-size: 11px;
+  line-height: 1.6;
+  background: #fafafa;
 }
 
 /* 开关 */
@@ -67,16 +58,3 @@ body {
 }
 .switch input:checked + .slider { background: #007aff; }
 .switch input:checked + .slider:before { transform: translateX(16px); }
-
-/* ---- 底部 ---- */
-.footer {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 8px 14px; border-top: 1px solid #e8e8ed;
-}
-.foot-btn {
-  border: none; background: none; color: #007aff; font-size: 13px; cursor: pointer; padding: 2px 4px;
-}
-.foot-version { color: #b0b0b7; font-size: 11px; }
-
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-thumb { background: #d1d1d8; border-radius: 3px; }

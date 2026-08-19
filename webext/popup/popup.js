@@ -1,77 +1,34 @@
-// popup：最近标签列表 + 设置（模式开关 / 快捷键说明）
+// popup：纯设置面板（模式开关 + 快捷键 + 一键打开 Safari 扩展设置）
 (async function init() {
-  const listEl = document.getElementById("list");
-  const emptyEl = document.getElementById("empty");
-  const settingsEl = document.getElementById("settings");
-  const btnSettings = document.getElementById("btnSettings");
   const verEl = document.getElementById("ver");
-
   try {
     const m = browser.runtime.getManifest();
     verEl.textContent = "v" + m.version;
   } catch (_) {}
 
-  let recents = [];
-
-  async function refreshList() {
-    const resp = await browser.runtime.sendMessage({ type: "get-recents", limit: 20 });
-    recents = (resp && resp.recents) || [];
-    listEl.innerHTML = "";
-    emptyEl.classList.toggle("hidden", recents.length > 0);
-    if (!recents.length) return;
-
-    let currentId = null;
-    try {
-      const [t] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
-      currentId = t && t.id;
-    } catch (_) {}
-
-    recents.forEach((t) => {
-      const li = document.createElement("li");
-      li.className = "item" + (t.id === currentId ? " current" : "");
-      if (t.favIconUrl) {
-        const img = document.createElement("img");
-        img.className = "favicon";
-        img.src = t.favIconUrl;
-        img.onerror = () => { img.style.visibility = "hidden"; };
-        li.appendChild(img);
-      } else {
-        const dot = document.createElement("span");
-        dot.className = "favicon dot";
-        li.appendChild(dot);
-      }
-      const box = document.createElement("div");
-      box.className = "text";
-      const titleEl = document.createElement("div");
-      titleEl.className = "title";
-      titleEl.textContent = t.title || "(无标题)";
-      const urlEl = document.createElement("div");
-      urlEl.className = "url";
-      try { urlEl.textContent = t.url ? new URL(t.url).hostname : ""; } catch (_) { urlEl.textContent = ""; }
-      box.appendChild(titleEl);
-      box.appendChild(urlEl);
-      li.appendChild(box);
-      li.addEventListener("click", () => {
-        browser.runtime.sendMessage({ type: "activate", tabId: t.id }).then(() => window.close());
-      });
-      listEl.appendChild(li);
-    });
-  }
-
-  // ---- 设置视图 ----
+  // 模式开关
   const listModeInput = document.getElementById("listMode");
-  async function loadOptions() {
-    const resp = await browser.runtime.sendMessage({ type: "get-options" });
-    if (resp && resp.listMode != null) listModeInput.checked = resp.listMode;
-  }
+  const resp = await browser.runtime.sendMessage({ type: "get-options" }).catch(() => null);
+  if (resp && resp.listMode != null) listModeInput.checked = resp.listMode;
   listModeInput.addEventListener("change", () => {
     browser.runtime.sendMessage({ type: "set-options", listMode: listModeInput.checked });
   });
-  btnSettings.addEventListener("click", () => {
-    settingsEl.classList.toggle("hidden");
-    if (!settingsEl.classList.contains("hidden")) loadOptions();
-  });
 
-  await refreshList();
-  await loadOptions();
+  // 一键打开 Safari 扩展设置（改快捷键）
+  const btnOpenPrefs = document.getElementById("btnOpenPrefs");
+  btnOpenPrefs.addEventListener("click", async () => {
+    try {
+      // Safari 26 支持 browser.commands.openShortcutSettings() 时一步直达
+      if (typeof browser.commands.openShortcutSettings === "function") {
+        await browser.commands.openShortcutSettings();
+      } else {
+        // 回退：尝试新标签打开 Safari 设置引导（无统一 scheme，提示手动）
+        btnOpenPrefs.textContent = "请在 Safari → 设置 → 扩展 修改";
+        btnOpenPrefs.disabled = true;
+      }
+    } catch (_) {
+      btnOpenPrefs.textContent = "请在 Safari → 设置 → 扩展 修改";
+      btnOpenPrefs.disabled = true;
+    }
+  });
 })();

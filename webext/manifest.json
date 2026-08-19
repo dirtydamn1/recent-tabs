@@ -32,13 +32,7 @@
       "suggested_key": {
         "default": "Command+E"
       },
-      "description": "切换到最近使用的标签（RecentTabs）"
-    },
-    "reverse-switch": {
-      "suggested_key": {
-        "default": "Command+Shift+E"
-      },
-      "description": "反向切换最近使用的标签"
+      "description": "切换最近使用的标签"
     }
   },
   "action": {

@@ -6,32 +6,30 @@
 </head>
 <body>
   <div class="header">
-    <span>最近使用的标签</span>
-    <span class="hint">⌘E 快速切换</span>
-  </div>
-  <ul id="list" class="list"></ul>
-  <div id="empty" class="empty hidden">暂无历史 — 先在标签间切换几次</div>
-
-  <div id="settings" class="settings hidden">
-    <div class="set-row">
-      <span class="set-label">模式</span>
-      <label class="switch">
-        <input type="checkbox" id="listMode">
-        <span class="slider"></span>
-      </label>
-      <span class="set-desc">显示最近标签列表<br><small>开启后按住 ⌘E 弹出列表，松开切换</small></span>
-    </div>
-    <div class="set-row">
-      <span class="set-label">快捷键</span>
-      <code class="kbd">⌘E</code>
-      <span class="set-desc">可在 Safari → 设置 → 扩展 中修改</span>
-    </div>
+    <span>Recent Tabs</span>
+    <span class="hint" id="ver"></span>
   </div>
 
-  <div class="footer">
-    <button id="btnSettings" class="foot-btn">⚙️ 设置</button>
-    <span class="foot-version" id="ver"></span>
+  <div class="set-row">
+    <span class="set-label">模式</span>
+    <label class="switch">
+      <input type="checkbox" id="listMode">
+      <span class="slider"></span>
+    </label>
+    <span class="set-desc">显示最近标签列表<br><small>开启后，按住 ⌘E 弹出列表，松开切换</small></span>
   </div>
+
+  <div class="set-row">
+    <span class="set-label">快捷键</span>
+    <code class="kbd">⌘E</code>
+    <button id="btnOpenPrefs" class="link-btn">打开 Safari 设置…</button>
+  </div>
+
+  <div class="tips">
+    默认模式：⌘E 在最近两个标签间来回切换。
+    列表模式：按住 ⌘E 弹出最近标签列表，松开切换。
+  </div>
+
   <script src="popup.js"></script>
 </body>
 </html>

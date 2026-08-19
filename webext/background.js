@@ -115,11 +115,11 @@ async function toggleSwitch() {
 //        background 的 onCommand 只对“未注入 overlay”的场景兜底切最近标签。
 // A 模式：直接 toggleSwitch。
 browser.commands.onCommand.addListener((command) => {
-  if (command !== "quick-switch" && command !== "reverse-switch") return;
-  handleCommand(command);
+  if (command !== "quick-switch") return;
+  handleCommand();
 });
 
-async function handleCommand(command) {
+async function handleCommand() {
   const opts = await loadOptions();
   if (!opts.listMode) {
     toggleSwitch().then((r) => {
