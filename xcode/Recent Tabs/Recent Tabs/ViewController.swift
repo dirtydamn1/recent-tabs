@@ -2,7 +2,7 @@
 //  ViewController.swift
 //  Recent Tabs
 //
-//  Created by dirtydamn on 2026/8/19.
+//  Created by dirtydamn on 2026/8/20.
 //
 
 import Cocoa
