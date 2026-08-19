@@ -1,0 +1,6 @@
+build/
+DerivedData/
+*.xcuserdata
+xcuserdata/
+.DS_Store
+webext/icons/__pycache__/

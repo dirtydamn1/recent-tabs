@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "Recent Tabs",
+  "version": "1.1.0",
+  "description": "最近使用的 Safari 标签切换器：⌘E 快速切回最近标签，按住弹出横向选择器。纯本地、无数据收集。",
+  "permissions": [
+    "tabs",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content/overlay.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "commands": {
+    "quick-switch": {
+      "suggested_key": {
+        "default": "Command+E"
+      },
+      "description": "切换到最近使用的标签（RecentTabs）"
+    },
+    "reverse-switch": {
+      "suggested_key": {
+        "default": "Command+Shift+E"
+      },
+      "description": "反向切换最近使用的标签"
+    }
+  },
+  "action": {
+    "default_title": "最近使用的标签",
+    "default_popup": "popup/popup.html"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
