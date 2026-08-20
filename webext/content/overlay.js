@@ -32,25 +32,31 @@
   });
 
   // ---------- 渲染（纵向列表） ----------
+  // 用 <dialog>.showModal() —— 浏览器原生 Top Layer，任何网页元素（含弹窗/dialog/popover）都压不过它
   function ensureOverlay() {
     if (overlayEl) return overlayEl;
-    const o = document.createElement("div");
+    const o = document.createElement("dialog");
     o.id = "__rt_overlay";
     o.style.cssText = [
-      "position:fixed;inset:0;z-index:2147483647;",
-      "display:none;align-items:center;justify-content:center;",
-      "background:rgba(20,20,24,0.35);backdrop-filter:blur(2px);",
-      "font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif;"
+      "position:fixed;inset:0;margin:0;padding:0;border:0;",
+      "width:100vw;height:100vh;max-width:none;max-height:none;",
+      "display:flex;align-items:center;justify-content:center;",
+      "background:transparent;"
     ].join("");
     const box = document.createElement("div");
     box.id = "__rt_list";
     box.style.cssText = [
       "background:rgba(248,248,250,0.98);border:1px solid rgba(0,0,0,0.08);",
       "border-radius:14px;padding:8px;box-shadow:0 18px 50px rgba(0,0,0,0.35);",
-      "width:min(72vw,420px);max-height:70vh;overflow-y:auto;"
+      "width:min(72vw,420px);max-height:70vh;overflow-y:auto;",
+      "font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif;"
     ].join("");
     o.appendChild(box);
     document.documentElement.appendChild(o);
+    // 遮罩背景用 ::backdrop（dialog 的 Top-Layer 背景层），半透明模糊 + 点击关闭
+    const style = document.createElement("style");
+    style.textContent = "#__rt_overlay::backdrop { background: rgba(20,20,24,0.35); backdrop-filter: blur(2px); }";
+    o.appendChild(style);
     overlayEl = o;
     return o;
   }
@@ -96,7 +102,7 @@
     if (!o || !o.querySelector("#__rt_list")) return;
     const box = o.querySelector("#__rt_list");
     emptyMode = false;
-    o.style.display = "flex";
+    if (!o.open) o.showModal();   // Top Layer 弹出
     box.innerHTML = "";
     items.forEach((t, i) => box.appendChild(rowFor(t, i)));
     setIndex(index);
@@ -107,8 +113,8 @@
     const o = ensureOverlay();
     if (!o || !o.querySelector("#__rt_list")) return;
     const box = o.querySelector("#__rt_list");
+    if (!o.open) o.showModal();   // Top Layer 弹出
     emptyMode = true;
-    o.style.display = "flex";
     box.innerHTML = "";
     const tip = document.createElement("div");
     tip.textContent = "暂无最近标签 — 请先在多个标签页间切换后重试";
@@ -122,7 +128,7 @@
 
   function hide() {
     if (!overlayEl) return;
-    overlayEl.style.display = "none";
+    if (overlayEl.open) overlayEl.close();   // 退出 Top Layer
     active = false;
     emptyMode = false;
   }
@@ -225,6 +231,11 @@
   // 点遮罩关闭
   document.addEventListener("mousedown", (e) => {
     if (active && e.target === overlayEl) hide();
+  }, true);
+
+  // dialog 的 Esc(取消) 事件：阻止其自带行为，统一走我们的 hide（避免双处理）
+  document.addEventListener("cancel", (e) => {
+    if (e.target === overlayEl) { e.preventDefault(); hide(); }
   }, true);
 
   // background 探测 / 通知：rt-probe=是否接管；rt-open=background 刚动态注入，请弹列表
