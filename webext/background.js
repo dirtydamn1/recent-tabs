@@ -71,15 +71,46 @@ function tabToModel(t) {
 }
 
 // ---------- 事件：记录 MRU ----------
-browser.tabs.onActivated.addListener((info) => {
-  // 正常 MRU 记录（v1.3.1 的"标签组近似清空"逻辑有误——正常切换目标标签本就不在 MRU，
-  // 导致每次切换都清空队列，破坏默认模式与列表模式。已回退）。
+browser.tabs.onActivated.addListener(async (info) => {
+  // 正常 MRU 记录
   recordRecent(info.tabId).catch(() => {});
+
+  // 【诊断-问题1】每次激活记录当前窗口的标签集合，观测"切换标签组"时集合是否整体替换
+  try {
+    const tabs = await browser.tabs.query({ currentWindow: true });
+    const snapshot = {
+      tabId: info.tabId,
+      windowId: info.windowId,
+      count: tabs.length,
+      ids: tabs.map((t) => t.id),
+      activeIdx: tabs.findIndex((t) => t.id === info.tabId)
+    };
+    console.log("[RT-DIAG] activated", JSON.stringify(snapshot));
+    await appendDiag("activated", snapshot);
+  } catch (_) {}
+});
+
+browser.tabs.onCreated.addListener((tab) => {
+  // 【问题2-方案A】新开标签也记入 MRU（Safari 新标签页可能不触发 onActivated，需 onCreated 补记）
+  if (tab && tab.id != null) recordRecent(tab.id).catch(() => {});
+  console.log("[RT-DIAG] created", tab ? tab.id : "?");
 });
 
 browser.tabs.onRemoved.addListener((tabId) => {
   removeFromRecentTabs(tabId).catch(() => {});
 });
+
+// 诊断日志缓冲（最近 200 条），存 storage，供排查/你查看
+const DIAG_KEY = "_rtDiag";
+async function appendDiag(type, data) {
+  try {
+    const r = await browser.storage.local.get(DIAG_KEY);
+    const arr = Array.isArray(r[DIAG_KEY]) ? r[DIAG_KEY] : [];
+    arr.push({ t: Date.now(), type, data });
+    if (arr.length > 200) arr.splice(0, arr.length - 200);
+    await browser.storage.local.set({ [DIAG_KEY]: arr });
+  } catch (_) {}
+}
 
 // ---------- 激活标签（跨窗口） ----------
 async function activateTab(tabId) {
@@ -189,6 +220,10 @@ browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
     if (msg && msg.type === "get-options") {
       return loadOptions();
+    }
+    if (msg && msg.type === "get-diag") {
+      const r = await browser.storage.local.get(DIAG_KEY);
+      return { diag: Array.isArray(r[DIAG_KEY]) ? r[DIAG_KEY] : [] };
     }
     if (msg && msg.type === "clear-recents") {
       // 配置变更后清空 MRU：返回清除前是否非空（供 popup 决定是否提示"已重新记录"）

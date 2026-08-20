@@ -82,6 +82,34 @@
     clearRecentsWithToast();
   });
 
+  // 诊断：点击版本号展开/收起日志（切标签页组后看集合变化）
+  const diagBox = document.getElementById("diagBox");
+  const diagPre = document.getElementById("diagPre");
+  const btnCopyDiag = document.getElementById("btnCopyDiag");
+  verEl.style.cursor = "pointer";
+  verEl.title = "点击查看/复制诊断日志";
+  verEl.addEventListener("click", async () => {
+    const hidden = diagBox.classList.toggle("hidden");
+    if (!hidden) {
+      const r = await browser.runtime.sendMessage({ type: "get-diag" }).catch(() => null);
+      const diag = (r && r.diag) || [];
+      // 倒序（新的在前），格式紧凑
+      diagPre.textContent = diag.slice(-40).reverse().map((d) => {
+        const tm = new Date(d.t).toLocaleTimeString("zh-CN", { hour12: false });
+        return `[${tm}] ${d.type} ${JSON.stringify(d.data)}`;
+      }).join("\n") || "(暂无)";
+    }
+  });
+  btnCopyDiag.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(diagPre.textContent || "");
+      btnCopyDiag.textContent = "已复制✓";
+      setTimeout(() => { btnCopyDiag.textContent = "复制"; }, 1500);
+    } catch (_) {
+      btnCopyDiag.textContent = "复制失败";
+    }
+  });
+
   // 一键打开 Safari 扩展设置——经 native messaging 走到扩展 handler 真正打开
   const btnOpenPrefs = document.getElementById("btnOpenPrefs");
   btnOpenPrefs.addEventListener("click", async () => {
