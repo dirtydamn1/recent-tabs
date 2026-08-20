@@ -34,13 +34,15 @@
   // ---------- 渲染（纵向列表） ----------
   // 用 <dialog>.showModal() —— 浏览器原生 Top Layer，任何网页元素（含弹窗/dialog/popover）都压不过它。
   // 注意：绝不设 display，dialog 显隐完全由 showModal()/close() 控制（默认 display:none，close 后必隐藏）。
-  // 居中靠 dialog 自身 margin:auto + inset:0；全屏遮罩靠 ::backdrop（天然 Top-Layer 背景层）。
+  // 居中用 left/top:50% + transform 平移（inset:0+margin:auto 在 width:auto 下会拉伸贴边，不可用）；
+  // 全屏遮罩靠 ::backdrop（天然 Top-Layer 背景层）。
   function ensureOverlay() {
     if (overlayEl) return overlayEl;
     const o = document.createElement("dialog");
     o.id = "__rt_overlay";
     o.style.cssText = [
-      "position:fixed;inset:0;margin:auto;padding:0;border:0;background:transparent;",
+      "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);",
+      "margin:0;padding:0;border:0;background:transparent;",
       "width:auto;height:auto;max-width:none;max-height:none;"
     ].join("");
     const box = document.createElement("div");
