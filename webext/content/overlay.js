@@ -33,17 +33,21 @@
 
   // ---------- 渲染（纵向列表） ----------
   // 用 <dialog>.showModal() —— 浏览器原生 Top Layer，任何网页元素（含弹窗/dialog/popover）都压不过它。
-  // 注意：绝不设 display，dialog 显隐完全由 showModal()/close() 控制（默认 display:none，close 后必隐藏）。
-  // 居中用 left/top:50% + transform 平移（inset:0+margin:auto 在 width:auto 下会拉伸贴边，不可用）；
-  // 全屏遮罩靠 ::backdrop（天然 Top-Layer 背景层）。
+  // 关键：dialog 绝不设 display（显隐完全由 showModal()/close() 原生控制，默认 display:none，close 后必隐藏）。
+  // 居中：dialog 内部一个全屏 flex wrapper 负责（align-items/justify-content center）。
   function ensureOverlay() {
     if (overlayEl) return overlayEl;
     const o = document.createElement("dialog");
     o.id = "__rt_overlay";
+    // 不设 display；只清默认边框/内边距/尺寸限制，让 wrapper 决定布局
     o.style.cssText = [
-      "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);",
-      "margin:0;padding:0;border:0;background:transparent;",
-      "width:auto;height:auto;max-width:none;max-height:none;"
+      "padding:0;border:0;background:transparent;",
+      "max-width:none;max-height:none;"
+    ].join("");
+    const wrap = document.createElement("div");
+    wrap.style.cssText = [
+      "position:fixed;inset:0;",
+      "display:flex;align-items:center;justify-content:center;"
     ].join("");
     const box = document.createElement("div");
     box.id = "__rt_list";
@@ -53,7 +57,8 @@
       "width:min(72vw,420px);max-width:none;max-height:70vh;overflow-y:auto;",
       "font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif;"
     ].join("");
-    o.appendChild(box);
+    wrap.appendChild(box);
+    o.appendChild(wrap);
     document.documentElement.appendChild(o);
     // 遮罩背景用 ::backdrop（dialog 的 Top-Layer 背景层），半透明模糊 + 点击关闭
     const style = document.createElement("style");
