@@ -38,18 +38,48 @@
   // 滑块只在列表模式开启时显示
   mruSizeRow.classList.toggle("hidden", !listMode);
 
-  // 模式开关：切换 + 联动滑块显隐
+  // 配置变更 → 清空 MRU + 提示 "已清空最近标签列表，将在切换后重新记录"
+  function showConfigToast(msgText) {
+    let t = document.getElementById("rtToast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "rtToast";
+      t.style.cssText = [
+        "position:fixed;left:0;right:0;bottom:0;z-index:9999;",
+        "background:#1d1d1f;color:#fff;font-size:12px;padding:10px 14px;",
+        "text-align:center;opacity:0;transition:opacity .18s;"
+      ].join("");
+      document.body.appendChild(t);
+    }
+    t.textContent = msgText;
+    t.style.opacity = "1";
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.opacity = "0"; }, 2600);
+  }
+
+  async function clearRecentsWithToast() {
+    const r = await browser.runtime.sendMessage({ type: "clear-recents" }).catch(() => null);
+    if (r && r.ok) {
+      showConfigToast("已清空最近标签列表，将在标签切换后重新记录");
+    }
+  }
+
+  // 模式开关：切换 + 联动滑块显隐 + 清空 MRU
   listModeInput.addEventListener("change", () => {
     const on = listModeInput.checked;
     mruSizeRow.classList.toggle("hidden", !on);
     browser.runtime.sendMessage({ type: "set-options", listMode: on });
+    clearRecentsWithToast();
   });
 
-  // 滑块：实时改队列长度
+  // 滑块：实时改队列长度；松手（change）时清空 MRU
   mruSize.addEventListener("input", () => {
     const v = parseInt(mruSize.value, 10) || 8;
     mruSizeVal.textContent = v;
     browser.runtime.sendMessage({ type: "set-options", mruSize: v });
+  });
+  mruSize.addEventListener("change", () => {   // 松手才触发：避免拖拽过程反复清空
+    clearRecentsWithToast();
   });
 
   // 一键打开 Safari 扩展设置——经 native messaging 走到扩展 handler 真正打开

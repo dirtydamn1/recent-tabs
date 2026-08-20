@@ -71,7 +71,14 @@ function tabToModel(t) {
 }
 
 // ---------- 事件：记录 MRU ----------
-browser.tabs.onActivated.addListener((info) => {
+browser.tabs.onActivated.addListener(async (info) => {
+  // 标签组/上下文切换近似检测：激活的标签不在 MRU 里（非本组内来回切）→ 判定上下文变了 → 清空重记
+  const order = await loadRecentTabs();
+  let isKnown = order.includes(info.tabId);
+  // 若 MRU 不为空但目标 tab 从没记录过，说明可能切换到了另一组/新上下文 → 清空
+  if (order.length > 0 && !isKnown) {
+    await saveRecentTabs([]);
+  }
   recordRecent(info.tabId).catch(() => {});
 });
 
@@ -170,16 +177,10 @@ browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg && msg.type === "get-recents") {
       const order = await loadRecentTabs();
       const limit = (msg.limit || 20);
-      // 排除当前激活标签：列表默认高亮"最近的非当前"（index 0 = 正确目标）
-      let currentId = null;
-      try {
-        const [t] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
-        currentId = t && t.id;
-      } catch (_) {}
+      // 当前页显示在列表最顶部（不在返回里排除）——高亮第 2 项在 overlay 侧处理 (index=1)
       const out = [];
       for (const tid of order) {
         if (out.length >= limit) break;
-        if (currentId != null && tid === currentId) continue;  // 跳过当前页
         const info = await tabInfo(tid);
         if (info) out.push(info);
       }
@@ -193,6 +194,12 @@ browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
     if (msg && msg.type === "get-options") {
       return loadOptions();
+    }
+    if (msg && msg.type === "clear-recents") {
+      // 配置变更后清空 MRU：返回清除前是否非空（供 popup 决定是否提示"已重新记录"）
+      const order = await loadRecentTabs();
+      await saveRecentTabs([]);
+      return { ok: true, hadRecents: order.length > 0 };
     }
     if (msg && msg.type === "set-options") {
       // 增量合并：只更新传入的字段，保留其它已存选项

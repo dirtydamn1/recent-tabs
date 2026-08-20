@@ -64,12 +64,23 @@
       "color:#1d1d1f;white-space:nowrap;overflow:hidden;"
     ].join("");
     const ico = document.createElement("img");
-    if (tab.favIconUrl) {
-      ico.src = tab.favIconUrl;
-      ico.style.cssText = "width:18px;height:18px;flex-shrink:0;";
+    const favBase = (tab.favIconUrl || "").trim();
+    let fallbackSrc = "";
+    try {
+      if (tab.url) fallbackSrc = new URL(tab.url).origin + "/favicon.ico";
+    } catch (_) {}
+    ico.style.cssText = "width:18px;height:18px;flex-shrink:0;";
+    if (favBase) {
+      ico.src = favBase;
+      ico.onerror = () => {
+        if (fallbackSrc) { ico.src = fallbackSrc; ico.onerror = () => { ico.style.visibility = "hidden"; }; }
+        else ico.style.visibility = "hidden";
+      };
+    } else if (fallbackSrc) {
+      ico.src = fallbackSrc;
       ico.onerror = () => { ico.style.visibility = "hidden"; };
     } else {
-      ico.style.cssText = "width:18px;height:18px;flex-shrink:0;border-radius:4px;background:#c7c7d1;";
+      ico.style.cssText += "border-radius:4px;background:#c7c7d1;";
     }
     const span = document.createElement("span");
     span.textContent = tab.title || "(空标签)";
@@ -152,7 +163,8 @@
       items = (resp && resp.recents) || [];
     } catch (_) { items = []; }
     if (!items.length) { showEmpty(); return; }
-    index = 0;
+    // 列表首位 = 当前页（MRU 置顶）；默认高亮第 2 项 = 最近的非当前目标
+    index = (items.length > 1) ? 1 : 0;
     show();
   }
 
