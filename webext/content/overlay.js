@@ -39,14 +39,18 @@
     if (overlayEl) return overlayEl;
     const o = document.createElement("dialog");
     o.id = "__rt_overlay";
-    // 不设 display；只清默认边框/内边距/尺寸限制，让 wrapper 决定布局
+    // 不设 display：显隐完全交 showModal()/close() 原生控制（close 后必隐藏，无残留）。
+    // 军师修复：显式钉死 dialog 为「透明全屏容器」——Safari 的 UA 默认样式会给 dialog
+    // 注入 width:fit-content / 边框 / 背景 / margin 等，不覆盖时 dialog 会被拉成「一个框」，
+    // 列表 box 随之偏到角上。这里用 100vw/100vh + margin:0 强制全屏透明，由内部 flex 决定内容位置。
     o.style.cssText = [
-      "padding:0;border:0;background:transparent;",
-      "max-width:none;max-height:none;"
+      "position:fixed;left:0;top:0;width:100vw;height:100vh;",
+      "margin:0;padding:0;border:0;background:transparent;",
+      "max-width:none;max-height:none;overflow:visible;"
     ].join("");
     const wrap = document.createElement("div");
     wrap.style.cssText = [
-      "position:fixed;inset:0;",
+      "width:100%;height:100%;",
       "display:flex;align-items:center;justify-content:center;"
     ].join("");
     const box = document.createElement("div");
