@@ -18,7 +18,7 @@
 
 1. 安装 `Recent Tabs.app` 后打开一次（注册到 Safari）
 2. Safari → 设置 → 扩展 → 启用「Recent Tabs Extension」
-3. 默认快捷键 **⌘E**（App 内无法修改，由 Safari 固定）
+3. 默认快捷键 **⌘E**
 
 ### 两种模式
 
@@ -42,7 +42,6 @@ macOS Safari 26（Web Extension MV3）。代码基于浏览器标准 API，理�
 
 - **无缩略图**：Web Extension 没有获取其它标签页截图的 API（`safari` 的缩略图能力属 App Extension 私有），列表仅显示 favicon + 标题。favicon 缺失时回退站点 `/favicon.ico`。
 - **地址栏 / 起始页 / 浏览器内置页**：不注入 overlay，列表模式退化为 background 直接切换。
-- **快捷键不可改**：Safari 不支持程序化或用户修改扩展快捷键，⌘E 由 manifest 固定。
 
 ## 项目结构
 
