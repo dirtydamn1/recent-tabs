@@ -71,23 +71,34 @@ function tabToModel(t) {
 }
 
 // ---------- 事件：记录 MRU ----------
-browser.tabs.onActivated.addListener(async (info) => {
-  // 正常 MRU 记录
-  recordRecent(info.tabId).catch(() => {});
+// 标签组切换检测（方案A，正式实现）：记录上一窗口标签集合，本次激活时若集合"整体替换"
+// （重叠率低）→ 判定切换了标签组 → 清空 MRU 重新记。组内切换/开合标签集合重叠率高，免疫。
+let lastTabSet = null;   // { windowId, ids:Set }
+const GROUP_OVERLAP_MIN = 0.2;  // 重叠率低于 20% 视为整体替换 → 组切换
 
-  // 【诊断-问题1】每次激活记录当前窗口的标签集合，观测"切换标签组"时集合是否整体替换
+browser.tabs.onActivated.addListener(async (info) => {
+  // 待查：当前窗口标签集合，做组切换检测
   try {
     const tabs = await browser.tabs.query({ currentWindow: true });
-    const snapshot = {
-      tabId: info.tabId,
-      windowId: info.windowId,
-      count: tabs.length,
-      ids: tabs.map((t) => t.id),
-      activeIdx: tabs.findIndex((t) => t.id === info.tabId)
-    };
-    console.log("[RT-DIAG] activated", JSON.stringify(snapshot));
-    await appendDiag("activated", snapshot);
+    const ids = new Set(tabs.map((t) => t.id));
+    let switched = false;
+    if (lastTabSet && lastTabSet.windowId === info.windowId && lastTabSet.ids.size > 0 && ids.size > 0) {
+      // 重叠数 / 较小的集合大小 → 重叠率；整体替换则很低
+      let overlap = 0;
+      for (const id of ids) if (lastTabSet.ids.has(id)) overlap++;
+      const ref = Math.min(lastTabSet.ids.size, ids.size);
+      const ratio = ref > 0 ? overlap / ref : 0;
+      switched = ratio < GROUP_OVERLAP_MIN;
+    }
+    lastTabSet = { windowId: info.windowId, ids };
+    if (switched) {
+      await saveRecentTabs([]);   // 标签组切换 → 清空，重新记本组
+      console.log("[RT-DIAG] TAB-GROUP SWITCH DETECTED, MRU cleared");
+      await appendDiag("group-switch", { fromCount: lastTabSet.ids.size });
+    }
   } catch (_) {}
+  // 正常 MRU 记录
+  recordRecent(info.tabId).catch(() => {});
 });
 
 browser.tabs.onCreated.addListener((tab) => {
