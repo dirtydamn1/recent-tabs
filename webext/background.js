@@ -71,14 +71,9 @@ function tabToModel(t) {
 }
 
 // ---------- 事件：记录 MRU ----------
-browser.tabs.onActivated.addListener(async (info) => {
-  // 标签组/上下文切换近似检测：激活的标签不在 MRU 里（非本组内来回切）→ 判定上下文变了 → 清空重记
-  const order = await loadRecentTabs();
-  let isKnown = order.includes(info.tabId);
-  // 若 MRU 不为空但目标 tab 从没记录过，说明可能切换到了另一组/新上下文 → 清空
-  if (order.length > 0 && !isKnown) {
-    await saveRecentTabs([]);
-  }
+browser.tabs.onActivated.addListener((info) => {
+  // 正常 MRU 记录（v1.3.1 的"标签组近似清空"逻辑有误——正常切换目标标签本就不在 MRU，
+  // 导致每次切换都清空队列，破坏默认模式与列表模式。已回退）。
   recordRecent(info.tabId).catch(() => {});
 });
 

@@ -38,23 +38,23 @@
   // 滑块只在列表模式开启时显示
   mruSizeRow.classList.toggle("hidden", !listMode);
 
-  // 配置变更 → 清空 MRU + 提示 "已清空最近标签列表，将在切换后重新记录"
+  // 配置变更 → 清空 MRU + 提示（作为 popup 内新增一行，撑高 popup；消失后恢复）
   function showConfigToast(msgText) {
     let t = document.getElementById("rtToast");
     if (!t) {
       t = document.createElement("div");
       t.id = "rtToast";
+      // 文档流内显示（非 fixed）：会撑高 popup；颜色醒目但不挡其他内容
       t.style.cssText = [
-        "position:fixed;left:0;right:0;bottom:0;z-index:9999;",
-        "background:#1d1d1f;color:#fff;font-size:12px;padding:10px 14px;",
-        "text-align:center;opacity:0;transition:opacity .18s;"
+        "background:#007aff;color:#fff;font-size:12px;padding:9px 14px;",
+        "text-align:center;line-height:1.4;display:none;"
       ].join("");
       document.body.appendChild(t);
     }
     t.textContent = msgText;
-    t.style.opacity = "1";
+    t.style.display = "block";   // 占据文档流 → popup 变高
     clearTimeout(t._timer);
-    t._timer = setTimeout(() => { t.style.opacity = "0"; }, 2600);
+    t._timer = setTimeout(() => { t.style.display = "none"; }, 4600);  // 延长 2s
   }
 
   async function clearRecentsWithToast() {
