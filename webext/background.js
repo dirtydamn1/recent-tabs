@@ -71,37 +71,10 @@ function tabToModel(t) {
 }
 
 // ---------- 事件：记录 MRU ----------
-// 标签组切换检测（方案A）：记录上一窗口标签集合，本次激活时若集合"整体替换"（重叠率低）
-// → 判定切换了标签组 → 清空 MRU 重新记。组内切换/开合标签集合重叠率高，免疫。
-let lastTabSet = null;   // { windowId, ids:Set, ts }
-const GROUP_OVERLAP_MIN = 0.2;  // 重叠率低于 20% 视为整体替换 → 组切换
-
-browser.tabs.onActivated.addListener(async (info) => {
-  // 诊断探针：每次 activated 都完整记录，用于判定 H1(是否触发)/H2(集合新旧)/H3(windowId)/H4(清空是否被填回)
-  const probe = { tabId: info.tabId, windowId: info.windowId, last: null, ids: null, ratio: null, switched: false };
-  try {
-    const tabs = await browser.tabs.query({ currentWindow: true });
-    const ids = new Set(tabs.map((t) => t.id));
-    probe.ids = Array.from(ids);
-    if (lastTabSet && lastTabSet.windowId === info.windowId && lastTabSet.ids.size > 0 && ids.size > 0) {
-      let overlap = 0;
-      for (const id of ids) if (lastTabSet.ids.has(id)) overlap++;
-      const ref = Math.min(lastTabSet.ids.size, ids.size);
-      probe.ratio = ref > 0 ? overlap / ref : 0;
-      probe.switched = probe.ratio < GROUP_OVERLAP_MIN;
-    }
-    probe.last = lastTabSet ? { windowId: lastTabSet.windowId, ids: Array.from(lastTabSet.ids) } : null;
-    lastTabSet = { windowId: info.windowId, ids, ts: Date.now() };
-    if (probe.switched) {
-      await saveRecentTabs([]);   // 标签组切换 → 清空，重新记本组
-      probe.cleared = true;
-      console.log("[RT-DIAG] TAB-GROUP SWITCH DETECTED, MRU cleared");
-    }
-  } catch (e) { probe.error = String(e); }
-  console.log("[RT-DIAG] activated", JSON.stringify(probe));
-  await appendDiag("activated", probe);
-  // 正常 MRU 记录
+browser.tabs.onActivated.addListener((info) => {
+  // 纯 MRU 记录。方案2：不做"切组检测清空"（有并发读写竞态），改为读取时按窗口过滤。
   recordRecent(info.tabId).catch(() => {});
+  console.log("[RT-DIAG] activated", info.tabId);
 });
 
 browser.tabs.onCreated.addListener((tab) => {
@@ -143,6 +116,7 @@ async function activateTab(tabId) {
 // ---------- 默认模式（A）：最近两个标签来回切 ----------
 // 语义：每次触发 = 切到 MRU 栈中最近的“非当前”标签。
 // 因为 recordRecent 会把刚切的标签置顶，所以两次按压自然在最近两个间往返。
+// 【方案2】只切换当前窗口/标签组内的标签，避免跳到别的窗口/组。
 async function toggleSwitch() {
   let current = null;
   try {
@@ -156,9 +130,10 @@ async function toggleSwitch() {
   for (const tid of order) {
     if (current && tid === current.id) continue;
     const info = await tabInfo(tid);
-    if (info) {
-      return activateTab(tid);
-    }
+    if (!info) continue;
+    // 仅切当前窗口的标签（用 tab 的 windowId 校验）；非当前窗口/组的标签跳过
+    if (current && current.windowId != null && info.windowId !== current.windowId) continue;
+    return activateTab(tid);
   }
   return { ok: false, error: "no recent tab" };
 }
@@ -217,10 +192,17 @@ browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg && msg.type === "get-recents") {
       const order = await loadRecentTabs();
       const limit = (msg.limit || 20);
-      // 当前页显示在列表最顶部（不在返回里排除）——高亮第 2 项在 overlay 侧处理 (index=1)
+      // 【方案2】只返回当前窗口/标签组的标签——旧组/其它窗口的标签物理上不显示。
+      // MRU 记录时不过滤，读取时过滤，彻底绕开"切组检测清空"的竞态与时序。
+      let currentIds = null;
+      try {
+        const tabs = await browser.tabs.query({ currentWindow: true });
+        currentIds = new Set(tabs.map((t) => t.id));
+      } catch (_) {}
       const out = [];
       for (const tid of order) {
         if (out.length >= limit) break;
+        if (currentIds && !currentIds.has(tid)) continue;  // 非当前窗口/组的标签跳过
         const info = await tabInfo(tid);
         if (info) out.push(info);
       }
