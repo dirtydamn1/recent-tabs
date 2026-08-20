@@ -71,32 +71,35 @@ function tabToModel(t) {
 }
 
 // ---------- 事件：记录 MRU ----------
-// 标签组切换检测（方案A，正式实现）：记录上一窗口标签集合，本次激活时若集合"整体替换"
-// （重叠率低）→ 判定切换了标签组 → 清空 MRU 重新记。组内切换/开合标签集合重叠率高，免疫。
-let lastTabSet = null;   // { windowId, ids:Set }
+// 标签组切换检测（方案A）：记录上一窗口标签集合，本次激活时若集合"整体替换"（重叠率低）
+// → 判定切换了标签组 → 清空 MRU 重新记。组内切换/开合标签集合重叠率高，免疫。
+let lastTabSet = null;   // { windowId, ids:Set, ts }
 const GROUP_OVERLAP_MIN = 0.2;  // 重叠率低于 20% 视为整体替换 → 组切换
 
 browser.tabs.onActivated.addListener(async (info) => {
-  // 待查：当前窗口标签集合，做组切换检测
+  // 诊断探针：每次 activated 都完整记录，用于判定 H1(是否触发)/H2(集合新旧)/H3(windowId)/H4(清空是否被填回)
+  const probe = { tabId: info.tabId, windowId: info.windowId, last: null, ids: null, ratio: null, switched: false };
   try {
     const tabs = await browser.tabs.query({ currentWindow: true });
     const ids = new Set(tabs.map((t) => t.id));
-    let switched = false;
+    probe.ids = Array.from(ids);
     if (lastTabSet && lastTabSet.windowId === info.windowId && lastTabSet.ids.size > 0 && ids.size > 0) {
-      // 重叠数 / 较小的集合大小 → 重叠率；整体替换则很低
       let overlap = 0;
       for (const id of ids) if (lastTabSet.ids.has(id)) overlap++;
       const ref = Math.min(lastTabSet.ids.size, ids.size);
-      const ratio = ref > 0 ? overlap / ref : 0;
-      switched = ratio < GROUP_OVERLAP_MIN;
+      probe.ratio = ref > 0 ? overlap / ref : 0;
+      probe.switched = probe.ratio < GROUP_OVERLAP_MIN;
     }
-    lastTabSet = { windowId: info.windowId, ids };
-    if (switched) {
+    probe.last = lastTabSet ? { windowId: lastTabSet.windowId, ids: Array.from(lastTabSet.ids) } : null;
+    lastTabSet = { windowId: info.windowId, ids, ts: Date.now() };
+    if (probe.switched) {
       await saveRecentTabs([]);   // 标签组切换 → 清空，重新记本组
+      probe.cleared = true;
       console.log("[RT-DIAG] TAB-GROUP SWITCH DETECTED, MRU cleared");
-      await appendDiag("group-switch", { fromCount: lastTabSet.ids.size });
     }
-  } catch (_) {}
+  } catch (e) { probe.error = String(e); }
+  console.log("[RT-DIAG] activated", JSON.stringify(probe));
+  await appendDiag("activated", probe);
   // 正常 MRU 记录
   recordRecent(info.tabId).catch(() => {});
 });
