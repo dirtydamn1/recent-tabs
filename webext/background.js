@@ -165,9 +165,10 @@ async function handleCommand() {
       // 2) 未注入 → 用 scripting 动态注入 overlay.js（无需刷新），再通知它弹列表
       try {
         await injectOverlayOnto(tab.id);
-        await browser.tabs.sendMessage(tab.id, { type: "rt-open" }).catch(() => {});
-        return;
-      } catch (_) { /* 无权限/内置页注入失败 → 走兜底 */ }
+        // rt-open 必须确实送达才算 overlay 接管；失败（如空标签页/内置页注入假成功）→ 落兜底
+        const opened = await browser.tabs.sendMessage(tab.id, { type: "rt-open" }).catch(() => null);
+        if (opened && opened.ok) return;
+      } catch (_) { /* 注入失败 → 走兜底 */ }
     }
   } catch (_) {}
   // 地址栏/Start Page 等无法注入场景 → 兜底切最近
