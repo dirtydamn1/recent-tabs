@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Recent Tabs",
-  "version": "1.3.13",
+  "version": "1.3.14",
   "description": "最近使用的 Safari 标签切换器：⌘E 快速切回最近标签；可在设置中开启「按住弹出最近标签列表」。纯本地、无数据收集。",
   "permissions": [
     "tabs",
