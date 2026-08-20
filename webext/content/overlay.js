@@ -188,10 +188,10 @@
   function onKeyUp(e) {
     if (!listMode) return;
     if (isModKey(e)) {
-      const wasCmd = cmdHeld;
       cmdHeld = false;
-      // 松开 ⌘ = 确认切换：本轮确按过 E 且列表非空态才动作（默认切第0项=最近）
-      if (wasCmd && pressedE && active && !emptyMode && items.length) {
+      // 松开 ⌘ = 确认切换：若列表已显示（active）就直接切当前高亮（含 rt-open 动态注入场景：
+      // 该场景按住 ⌘ 期间脚本才注入，pressedE 可能没记录，但也应确认）。
+      if (active && !emptyMode && items.length) {
         done(index);
         e.preventDefault();
         e.stopPropagation();
@@ -215,10 +215,14 @@
     if (active && e.target === overlayEl) hide();
   }, true);
 
-  // background 探测：确认 overlay 已注入（B 模式下 background 不再兜底切换）
+  // background 探测 / 通知：rt-probe=是否接管；rt-open=background 刚动态注入，请弹列表
   browser.runtime.onMessage.addListener((msg) => {
     if (msg && msg.type === "rt-probe") {
       return Promise.resolve({ injected: listMode });
+    }
+    if (msg && msg.type === "rt-open" && listMode) {
+      loadItems();   // background 注入后立即打开列表（此时键盘尚未接管，直接弹）
+      return Promise.resolve({ ok: true });
     }
     return undefined;
   });

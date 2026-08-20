@@ -133,17 +133,34 @@ async function handleCommand() {
     });
     return;
   }
-  // 列表模式：探测当前页是否已注入 overlay；注入则由 overlay 接管（background 不动作）
+  // 列表模式：优先确保当前页有 overlay 可弹列表
   try {
     const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
     if (tab && tab.id != null) {
+      // 1) 已注入 → overlay 接管（background 不动作）
       const resp = await browser.tabs.sendMessage(tab.id, { type: "rt-probe" }).catch(() => null);
       if (resp && resp.injected) return;
+      // 2) 未注入 → 用 scripting 动态注入 overlay.js（无需刷新），再通知它弹列表
+      try {
+        await injectOverlayOnto(tab.id);
+        await browser.tabs.sendMessage(tab.id, { type: "rt-open" }).catch(() => {});
+        return;
+      } catch (_) { /* 无权限/内置页注入失败 → 走兜底 */ }
     }
   } catch (_) {}
-  // 地址栏/Start Page 等未注入场景 → 兜底切最近
+  // 地址栏/Start Page 等无法注入场景 → 兜底切最近
   toggleSwitch().then((r) => {
     if (!r.ok) console.log("[RT] fallback toggle skipped:", r.error);
+  });
+}
+
+async function injectOverlayOnto(tabId) {
+  // 幂等：先检查是否已注入（executeScript 前 probe 一次，避免重复注入双弹）
+  const probe = await browser.tabs.sendMessage(tabId, { type: "rt-probe" }).catch(() => null);
+  if (probe && probe.injected) return;
+  await browser.scripting.executeScript({
+    target: { tabId },
+    files: ["content/overlay.js"]
   });
 }
 
@@ -153,9 +170,16 @@ browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg && msg.type === "get-recents") {
       const order = await loadRecentTabs();
       const limit = (msg.limit || 20);
+      // 排除当前激活标签：列表默认高亮"最近的非当前"（index 0 = 正确目标）
+      let currentId = null;
+      try {
+        const [t] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+        currentId = t && t.id;
+      } catch (_) {}
       const out = [];
       for (const tid of order) {
         if (out.length >= limit) break;
+        if (currentId != null && tid === currentId) continue;  // 跳过当前页
         const info = await tabInfo(tid);
         if (info) out.push(info);
       }
