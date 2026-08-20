@@ -92,11 +92,23 @@ MRU 记录：tabs.onActivated / onCreated 时把 tabId 置顶队列，
 #    - webext/manifest.json 的 version
 #    - xcode/Recent Tabs.xcodeproj 的 MARKETING_VERSION / CURRENT_PROJECT_VERSION
 
-# 3. 构建
+# 3. 构建，构建后得到直接能跑的.app，./build/DerivedData/Build/Products/Release/Recent Tabs.app
+export PATH="/Applications/Xcode.app/Contents/Developer/usr/bin:$PATH"
 cd xcode/Recent\ Tabs
-xcodebuild -project "Recent Tabs.xcodeproj" -scheme "Recent Tabs" \
-  -configuration Release -derivedDataPath ../../build/DerivedData \
-  DEVELOPMENT_TEAM=你的TeamID CODE_SIGN_IDENTITY="Apple Development" build
+xcodebuild \
+  -project "Recent Tabs.xcodeproj" \
+  -scheme "Recent Tabs" \
+  -configuration Release \
+  -derivedDataPath ../../build/DerivedData \
+  DEVELOPMENT_TEAM=你的TeamID \
+  CODE_SIGN_IDENTITY="Apple Development" \
+  build
+
+# 4. 构建对外分发的.dmg
+WORK=/tmp/rt_dmg_build; mkdir -p "$WORK"
+cp -R "./build/DerivedData/Build/Products/Release/Recent Tabs.app" "$WORK/"
+ln -s /Applications "$WORK/Applications"
+hdiutil create -volname "Recent Tabs" -srcfolder "$WORK" -ov -format UDZO /tmp/RecentTabs-1.3.12.dmg
 
 # 4. 部署到 /Applications（先注销旧注册，避免重复扩展）
 #    lsregister 路径可用: find /System/Library -name lsregister -type f | head -1
