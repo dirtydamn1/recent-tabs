@@ -8,7 +8,7 @@
 - **⌘E 快捷切换**：快速按下 ⌘E，立即在「最近两个标签」间往返切换
 - **列表模式**（可选）：按住 ⌘E 弹出纵向最近标签列表，支持连按 E 推进、方向键选择、松开 ⌘E 确认切换
 - **标签页组感知**：列表只显示当前窗口/标签页组内的标签，切换标签组互不污染
-- **极简设置**：工具栏 ⇥ 图标弹出设置面板——列表模式开关 + 队列长度（2~10，默认 8）
+- **极简设置**：工具栏扩展图标弹出设置面板——列表模式开关 + 队列长度（2~10，默认 8）
 - **纯本地**：无任何网络请求，无数据收集；MRU 存于 `browser.storage.local`
 - **原生上架形态**：Web Extension 打包为沙盒容器 App，可直接走 App Store
 
@@ -66,12 +66,12 @@ RecentTabs/
 ├── xcode/
 │   └── Recent Tabs/                 # Xcode 容器 App 工程（打包/上架形态）
 │       ├── Recent Tabs.xcodeproj    # 工程文件，直接引用 webext 源目录
-│       ├── Recent Tabs/             # 容器 App（menu bar 入口、AppDelegate）
+│       ├── Recent Tabs/             # 容器 App（纯宿主后台，承载扩展 + 主程序资源）
 │       └── Recent Tabs Extension/   # 扩展 target（SafariWebExtensionHandler 桥接）
-└── build/                           # 构建产物（gitignore）
+└── build/                           # 构建产物（gitignore，构建后即清）
 ```
 
-> **关键约定**：`xcode/` 工程**引用** `webext/` 源目录（`--copy-resources` 之外的引用模式），改代码**只改 `webext/`**，构建会自动取到最新文件——不要直接编辑 Xcode 工程内拷贝。
+> **关键约定**：`webext/` 是扩展功能代码（background/overlay/popup）的唯一编辑点，Xcode 工程引用该源目录，构建自动取最新。**主程序资源不在 webext/**——`xcode/Recent Tabs/Recent Tabs/` 下的 `AppDelegate.swift`、`Main.html`、`Script.js`、`Resources/` 是容器 App 自身的内容（如主程序窗口文案），需要时直接改那里，两者都会随构建一起打包。
 
 ## 工作原理
 
@@ -90,7 +90,7 @@ MRU 记录：tabs.onActivated / onCreated 时把 tabId 置顶队列，
 
 ## 开发 / 构建 / 部署
 
-环境：macOS 26、Xcode 26.6、[safari-web-extension-packager](https://developer.apple.com/documentation/safariservices/safari-web-extension-packager)（随 Xcode 提供）
+环境：macOS 26、Xcode 26.6
 
 ```bash
 # 1. 修改代码（只改 webext/）
@@ -110,13 +110,17 @@ xcodebuild \
   CODE_SIGN_IDENTITY="Apple Development" \
   build
 
-# 4. 构建对外分发的.dmg
-WORK=/tmp/rt_dmg_build; mkdir -p "$WORK"
-cp -R "./build/DerivedData/Build/Products/Release/Recent Tabs.app" "$WORK/"
-ln -s /Applications "$WORK/Applications"
-hdiutil create -volname "Recent Tabs" -srcfolder "$WORK" -ov -format UDZO /tmp/RecentTabs-1.3.12.dmg
+# 4. 打包 DMG（对外分发）：推荐直接用一键脚本（构建→打包→注销注册→清产物）
+bash scripts/build_dmg.sh
+#    或手动：
+#    WORK=/tmp/rt_dmg_build; mkdir -p "$WORK"
+#    cp -R "./build/DerivedData/Build/Products/Release/Recent Tabs.app" "$WORK/"
+#    ln -s /Applications "$WORK/Applications"
+#    hdiutil create -volname "Recent Tabs" -srcfolder "$WORK" -ov -format UDZO ~/Downloads/RecentTabs-<版本>.dmg
 
-# 4. 部署到 /Applications（先注销旧注册，避免重复扩展）
+# 5. 分发：不部署到本机 /Applications —— 用户自行双击 DMG 拖入 Applications
+#    ⚠️ 构建产物用后即清（删除 build/DerivedData 并注销其 LS 注册），
+#       否则 xcodebuild 自动注册 build 路径，Safari 会出现幽灵扩展/重复图标
 #    lsregister 路径可用: find /System/Library -name lsregister -type f | head -1
 ```
 
@@ -124,7 +128,10 @@ hdiutil create -volname "Recent Tabs" -srcfolder "$WORK" -ov -format UDZO /tmp/R
 
 ## 版本历史
 
-- **v1.3.6** — 窗口（标签页组）过滤：列表/切换只作用于当前窗口，彻底解决切组残留
+- **v1.3.19** — 主程序窗口文案彻底中文化（修复 Script.js 运行时用英文覆盖 Main.html 的问题）；default_icon 明确工具栏图标尺寸
+- **v1.3.16-18** — 图标多次迭代（Exchange-2 几何交换符号）；工具栏图标改为纯黑透明线稿（模板风格，自动适配深浅色）
+- **v1.3.10-15** — 去除状态栏入口（主程序退居纯宿主）；列表层级置顶（dialog.showModal Top Layer）；空标签页兜底切换；窗口（标签页组）过滤
+- **v1.3.6-9** — 窗口（标签页组）过滤：列表/切换只作用于当前窗口；dialog 显隐与居中修正
 - **v1.3.x** — 列表模式 Alt+Tab 交互、动态注入、MRU 队列长度设置、新开标签补记
 - **v1.2.x** — 双模式重构（背景切换 / 列表 overlay）、popup 纯设置面板、native messaging 打开 Safari 设置
 
