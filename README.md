@@ -34,9 +34,15 @@
 - **数量**：最近标签队列长度，横向滑块 2~10，默认 8；修改会清空当前队列并提示重新记录
 - **打开 Safari 设置…**：跳转到 Safari 扩展设置页
 
-## 支持的浏览器
+## 支持的浏览器与系统
 
-macOS Safari 26（Web Extension MV3）。代码基于浏览器标准 API，理论上可迁移 Chrome/Firefox，但快捷键系统差异需另行适配。
+**Safari（Web Extension MV3）**。代码基于浏览器标准 API，理论上可迁移 Chrome/Firefox，但快捷键系统差异需另行适配。
+
+**macOS 系统兼容性**：
+- **开发构建环境**：macOS 26（Tahoe）+ Xcode 26
+- **运行支持**：macOS 11（Big Sur）及以上——Safari Web Extension 机制自 Big Sur 起可用，代码中已做 `#available` 分版本适配（最老分支 macOS 11）
+- **声明的最低系统版本**：App target 为 macOS 10.14（Mojave，声明宽松），实际功能边界以 macOS 11 为准
+- **上架提示**：App Store 提交时"最低系统版本"以工程 `MACOSX_DEPLOYMENT_TARGET` 为准，如需收窄支持范围（如仅 13+）可调整两处 pbxproj
 
 ## 已知限制（平台边界）
 
