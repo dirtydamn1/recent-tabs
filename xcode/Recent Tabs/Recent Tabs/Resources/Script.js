@@ -1,9 +1,9 @@
 function show(enabled, useSettingsInsteadOfPreferences) {
     if (useSettingsInsteadOfPreferences) {
-        document.getElementsByClassName('state-on')[0].innerText = "Recent Tabs’s extension is currently on. You can turn it off in the Extensions section of Safari Settings.";
-        document.getElementsByClassName('state-off')[0].innerText = "Recent Tabs’s extension is currently off. You can turn it on in the Extensions section of Safari Settings.";
-        document.getElementsByClassName('state-unknown')[0].innerText = "You can turn on Recent Tabs’s extension in the Extensions section of Safari Settings.";
-        document.getElementsByClassName('open-preferences')[0].innerText = "Quit and Open Safari Settings…";
+        document.getElementsByClassName('state-on')[0].innerText = "Recent Tabs 扩展当前已启用。你可以在 Safari 的「扩展」偏好设置中关闭它。";
+        document.getElementsByClassName('state-off')[0].innerText = "Recent Tabs 扩展当前未启用。你可以在 Safari 的「扩展」偏好设置中开启它。";
+        document.getElementsByClassName('state-unknown')[0].innerText = "可在 Safari 的「扩展」偏好设置中启用 Recent Tabs 扩展。";
+        document.getElementsByClassName('open-preferences')[0].innerText = "退出并打开 Safari 扩展偏好设置…";
     }
 
     if (typeof enabled === "boolean") {
